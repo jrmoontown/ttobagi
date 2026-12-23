@@ -1,5 +1,5 @@
 // 로그인과 DB 연결. 화면(member.js)은 여기 있는 함수만 부릅니다. demo.js 가 같은 함수를 체험용으로 흉내 냅니다.
-import { SUPABASE_URL, SUPABASE_KEY } from './config.js';
+import { SUPABASE_URL, SUPABASE_KEY, LOGIN_READY } from './config.js';
 
 const ok = ({ data, error }) => { if (error) throw error; return data; };
 const store = { get: k => { try { return localStorage.getItem(k); } catch { return null; } }, set: (k, v) => { try { localStorage.setItem(k, v); } catch { } } };
@@ -7,7 +7,7 @@ const store = { get: k => { try { return localStorage.getItem(k); } catch { retu
 export async function connect() {
   const demo = new URLSearchParams(location.search).get('demo');
   if (demo !== null) return (await import('./demo.js')).demo(demo);
-  if (!SUPABASE_URL) return null;
+  if (!LOGIN_READY) return null;
   await new Promise((done, fail) => { const s = document.createElement('script'); s.src = 'vendor/supabase-2.121.0.js'; s.onload = done; s.onerror = fail; document.head.append(s); });
   const db = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY, { auth: { flowType: 'pkce' } });
   const POST = 'id,board,title,body,images,is_private,status,created_at,author:profiles(id,name),comments(count)';
