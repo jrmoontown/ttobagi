@@ -2,4 +2,4 @@
 export const SUPABASE_URL = 'https://ibmoezchpyladlkpplxv.supabase.co';
 export const SUPABASE_KEY = 'sb_publishable_34taqkOxeVdrPhLsGdJS1Q_mf_9UVwd';
 // false 로 바꾸면 로그인 메뉴 전체를 숨깁니다.
-export const LOGIN_READY = false;
+export const LOGIN_READY = true;
