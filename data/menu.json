@@ -1,0 +1,8 @@
+[
+  {"id":"home","name":"홈","icon":"home","bottom":true},
+  {"id":"notices","name":"공지사항","icon":"horn","bottom":true},
+  {"id":"calendar","name":"일정","icon":"calendar","bottom":true},
+  {"id":"retreat","name":"겨울피정","icon":"tent","bottom":true,"until":"2027-01-31"},
+  {"id":"minutes","name":"회의록","icon":"paper","bottom":true},
+  {"id":"lessons","name":"교리자료","icon":"book"}
+]
