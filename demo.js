@@ -26,7 +26,9 @@ export function demo(role) {
   const see = p => p.board === 'leader' ? me.role !== 'teacher' : !p.is_private || p.author.id === me.id || me.role === 'admin';
   return {
     demo: true, me: { ...me },
-    async start() { }, async login() { location.reload(); }, async logout() { location.href = location.pathname; },
+    async start() { }, async login() { this.me = { ...me }; }, async signup() { this.me = { ...me }; }, async password() { }, async logout() { this.me = null; },
+    async register(names) { names.forEach(name => people.push({ id: id(), name, role: 'teacher', first: true })); return { count: names.length }; }, async reset(i) { people.find(p => p.id === i).first = true; },
+    initial: async () => people.filter(p => p.first).map(p => p.id),
     posts: async b => posts.filter(p => p.board === b && see(p)).map(count).sort((a, b) => b.created_at.localeCompare(a.created_at)),
     post: async i => count(posts.find(p => p.id === i && see(p))),
     async savePost({ id: old, files = [], ...row }) {
@@ -46,7 +48,6 @@ export function demo(role) {
     async delTask(i) { tasks = tasks.filter(t => t.id !== i); },
     people: async () => people.filter(p => me.role === 'admin' || p.role !== 'pending'),
     async setRole(i, r) { people.find(p => p.id === i).role = r; },
-    async setName(n) { this.me.name = me.name = n; },
     absences: async () => absences.filter(a => a.user.id === me.id || me.role !== 'teacher').sort((a, b) => a.date.localeCompare(b.date)),
     async addAbsence(r) { if (absences.some(a => a.user.id === me.id && a.date === r.date)) throw { code: '23505' }; absences.push({ id: id(), ...r, user: who(me) }); },
     async delAbsence(i) { absences = absences.filter(a => a.id !== i); },

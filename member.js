@@ -3,7 +3,7 @@ export function member(api, { esc, dot, D, wd, svg, ICON, today, redraw, reload 
   const $ = s => document.querySelector(s);
   const ROLE = { pending: '승인 대기', teacher: '교사', leader: '교감단', admin: '교감' }, STATUS = { open: '접수', review: '검토 중', done: '답변 완료' };
   const BOARD = { board: ['free', '자유게시판'], suggest: ['suggest', '교감 건의사항'], leaders: ['leader', '교감단 게시판'] };
-  const me = () => api.me, member = () => me() && me().role !== 'pending', admin = () => me()?.role === 'admin', leader = () => admin() || me()?.role === 'leader';
+  const me = () => api.me, member = () => me() && me().role !== 'pending' && !me().must_change, admin = () => me()?.role === 'admin', leader = () => admin() || me()?.role === 'leader';
   const name = p => esc(p?.name || '탈퇴 회원');
   const when = t => { const d = new Date(t), p = n => String(n).padStart(2, '0'); return `${d.getFullYear()}.${p(d.getMonth() + 1)}.${p(d.getDate())} ${p(d.getHours())}:${p(d.getMinutes())}`; };
   const md = s => { const d = D(s); return `${d.getMonth() + 1}.${d.getDate()}(${wd(d)})`; };
@@ -16,9 +16,15 @@ export function member(api, { esc, dot, D, wd, svg, ICON, today, redraw, reload 
   const none = s => `<p class="empty">${s}</p>`;
   let people = [], open = null, files = [];
 
+  const pw = (name, auto, more = '') => `<input name="${name}" type="password" required maxlength="50" autocomplete="${auto}"${more}>`;
+  const user = '<input name="name" required maxlength="10" autocomplete="username" placeholder="실명 (예: 홍길동)">';
+  const twice = `${field('새 비밀번호 (4자 이상)', pw('next', 'new-password', ' minlength="4"'))}${field('새 비밀번호 확인', pw('again', 'new-password'))}`;
   const gate = () => !me()
-    ? `<section class="gate"><h2>로그인이 필요합니다</h2><p>교사 전용 메뉴입니다. 카카오 계정으로 로그인해 주세요.</p><button type="button" class="kakao" data-act="login">카카오 로그인</button></section>`
-    : `<section class="gate"><h2>승인 대기 중입니다</h2><p>교감이 승인하면 이용할 수 있습니다. 실명을 입력해 주세요.</p><form data-form="name">${field('이름', `<input name="name" required maxlength="20" value="${esc(me().name)}">`)}${send('저장')}</form>${del('logout', '', '로그아웃')}</section>`;
+    ? `<section class="gate"><h2>로그인</h2><form data-form="login">${field('이름', user)}${field('비밀번호', pw('password', 'current-password'))}${send('로그인')}</form><p class="hint">한 번 로그인하면 로그아웃할 때까지 유지됩니다.<br>교감에게 등록된 교사의 초기비밀번호는 0000입니다.</p>
+      <details><summary>회원가입</summary><form data-form="signup">${field('이름', user)}${twice.replaceAll('새 비밀번호', '비밀번호')}${send('가입')}</form><p class="hint">교감이 승인한 뒤 이용할 수 있습니다.</p></details></section>`
+    : me().must_change
+      ? `<section class="gate"><h2>비밀번호 변경</h2><p>${name(me())} 선생님, 초기비밀번호를 본인 비밀번호로 변경해 주세요.</p><form data-form="password">${field('현재 비밀번호', pw('current', 'current-password'))}${twice}${send('변경')}</form>${del('logout', '', '로그아웃')}</section>`
+      : `<section class="gate"><h2>승인 대기 중입니다</h2><p>${name(me())} 선생님, 교감이 승인하면 이용할 수 있습니다.</p>${del('logout', '', '로그아웃')}</section>`;
 
   async function board(key, arg) {
     const [kind, title] = BOARD[key];
@@ -61,7 +67,7 @@ export function member(api, { esc, dot, D, wd, svg, ICON, today, redraw, reload 
       <section><h2>불참 입력</h2>${abs.length ? `<ul class="tasks">${abs.map(a => `<li class="top"><div><b>${md(a.date)}</b><small>${esc(a.reason)}</small></div>${del('delabsence', a.id, '취소')}</li>`).join('')}</ul>` : ''}
         <form data-form="absence">${field('날짜', `<input type="date" name="date" required min="${today}">`)}${field('사유', '<input name="reason" maxlength="200" placeholder="교감단만 볼 수 있습니다">')}${send()}</form></section>
       <section><h2>푸시 알림</h2><p>${push.text}</p>${push.act ? `<button type="button" class="btn" data-act="${push.act}">${push.label}</button>` : ''}${push.act === 'pushoff' ? del('pushtest', '', '시험 알림 받기') : ''}</section>
-      <section><h2>이름</h2><form class="inline" data-form="name"><input name="name" required maxlength="20" value="${esc(me().name)}" aria-label="이름">${send('저장')}</form></section>`;
+      <section><h2>비밀번호 변경</h2><form data-form="password"><input type="hidden" name="name" autocomplete="username" value="${esc(me().name)}">${field('현재 비밀번호', pw('current', 'current-password'))}${twice}${send('변경')}</form></section>`;
   }
 
   // 교안 담당표 (교리자료 메뉴 아래)
@@ -78,12 +84,12 @@ export function member(api, { esc, dot, D, wd, svg, ICON, today, redraw, reload 
 
   async function manage() {
     if (!leader()) return `<h1>교감단 관리</h1><section>${none('교감단만 볼 수 있습니다.')}</section>`;
-    const [all, tasks, absences, notices, events, log] = await Promise.all([api.people(), api.tasks(), api.absences(), api.notices(), api.events(), admin() ? api.pushLog() : []]);
+    const [all, tasks, absences, notices, events, log, first] = await Promise.all([api.people(), api.tasks(), api.absences(), api.notices(), api.events(), admin() ? api.pushLog() : [], admin() ? api.initial() : []]);
     people = all.filter(p => p.role !== 'pending');
     const wait = all.filter(p => p.role === 'pending'), checks = `<fieldset class="pick"><legend>담당교사</legend>${people.map(p => `<label><input type="checkbox" name="who" value="${p.id}">${name(p)}</label>`).join('')}</fieldset>`;
     const act = tasks.filter(t => !t.done_at || left(t.due) > -14), abs = absences.filter(a => a.date >= today);
     const A = !admin() ? '' : `
-      ${wait.length ? `<section><h2>가입 승인 ${wait.length}</h2><ul class="tasks">${wait.map(p => `<li class="top"><b>${name({ name: p.name || '이름 없음' })}</b><button type="button" class="btn" data-act="approve" data-id="${p.id}">승인</button></li>`).join('')}</ul></section>` : ''}
+      ${wait.length ? `<section><h2>가입 승인 ${wait.length}</h2><ul class="tasks">${wait.map(p => `<li class="top"><b>${name(p)}</b><button type="button" class="btn" data-act="approve" data-id="${p.id}">승인</button></li>`).join('')}</ul></section>` : ''}
       <section><h2>푸시 알림 보내기</h2><form data-form="push">${field('제목', '<input name="title" required maxlength="60">')}${field('내용', '<textarea name="body" rows="2" maxlength="200"></textarea>')}
         ${field('누르면 열리는 화면', `<select name="url"><option value="#home">홈</option><option value="#notices">공지사항</option><option value="#calendar">일정</option><option value="#board">자유게시판</option><option value="#my">마이페이지</option></select>`)}
         <details><summary>받는 사람 선택 (선택하지 않으면 전체)</summary>${checks.replace('담당교사', '받는 사람')}</details>${send('보내기')}</form>
@@ -98,7 +104,8 @@ export function member(api, { esc, dot, D, wd, svg, ICON, today, redraw, reload 
         ${notices.length ? `<ul class="tasks">${notices.map(n => `<li class="top"><div><b>${esc(n.title)}</b><small>${dot(n.date)}</small></div>${del('delnotice', n.id)}</li>`).join('')}</ul>` : ''}</section>
       <section><h2>일정 등록</h2><p class="hint">로그인하지 않은 사람에게도 공개됩니다.</p><form data-form="event">${field('제목', '<input name="title" required maxlength="100">')}${field('시작일', '<input type="date" name="date" required>')}${field('종료일 (하루 일정이면 비움)', '<input type="date" name="end_date">')}${field('장소·시간', '<input name="note" maxlength="200">')}${send()}</form>
         ${events.length ? `<ul class="tasks">${events.map(n => `<li class="top"><div><b>${esc(n.title)}</b><small>${dot(n.date)}</small></div>${del('delevent', n.id)}</li>`).join('')}</ul>` : ''}</section>
-      ${admin() ? `<section><h2>교사 권한</h2><ul class="tasks">${people.map(p => `<li class="top"><b>${name(p)}</b>${p.id === me().id ? '<span class="tag">교감</span>' : `<select data-role="${p.id}" aria-label="${name(p)} 권한">${['teacher', 'leader', 'admin', 'pending'].map(r => `<option value="${r}"${r === p.role ? ' selected' : ''}>${r === 'pending' ? '이용 중지' : ROLE[r]}</option>`).join('')}</select>`}</li>`).join('')}</ul></section>` : ''}`;
+      ${admin() ? `<section><h2>교사 등록</h2><form data-form="register">${field('이름 (여러 명은 쉼표로 구분)', '<textarea name="names" rows="2" required placeholder="홍길동, 김하늘"></textarea>')}${send()}</form><p class="hint">초기비밀번호는 0000이고, 처음 로그인할 때 본인 비밀번호로 변경합니다.</p></section>
+      <section><h2>교사 권한</h2><ul class="tasks">${people.map(p => `<li class="top"><div><b>${name(p)}</b>${first.includes(p.id) ? '<small>초기비밀번호 상태</small>' : ''}${p.id === me().id ? '' : del('reset', p.id, '비밀번호 초기화')}</div>${p.id === me().id ? '<span class="tag">교감</span>' : `<select data-role="${p.id}" aria-label="${name(p)} 권한">${['teacher', 'leader', 'admin', 'pending'].map(r => `<option value="${r}"${r === p.role ? ' selected' : ''}>${r === 'pending' ? '이용 중지' : ROLE[r]}</option>`).join('')}</select>`}</li>`).join('')}</ul></section>` : ''}`;
   }
 
   // 사진: 긴 변 1600px, 장당 약 400KB 이하 JPEG 로 줄입니다. 촬영 위치 정보도 함께 지워집니다.
@@ -137,8 +144,12 @@ export function member(api, { esc, dot, D, wd, svg, ICON, today, redraw, reload 
   const why = e => { console.error(e); return e?.code === '23505' ? '이미 등록되어 있습니다.' : e?.code === '42501' ? '권한이 없습니다.' : /[가-힣]/.test(e?.message || '') ? e.message : '처리하지 못했습니다. 잠시 후 다시 시도해 주세요.'; };
   const sent = r => `알림을 ${r.people}명에게 보냈습니다.`;
 
+  const same = f => { if (f.get('next') !== f.get('again')) throw new Error('비밀번호 확인이 일치하지 않습니다.'); };
   const FORM = {
-    async name(f) { await api.setName(f.get('name').trim()); redraw(); return '저장했습니다.'; },
+    async login(f) { await api.login(f.get('name'), f.get('password')); refreshPush(); await reload(); return me().must_change ? '' : `${me().name} 선생님, 로그인되었습니다.`; },
+    async signup(f) { same(f); await api.signup(f.get('name'), f.get('next')); await reload(); return '가입했습니다.'; },
+    async password(f) { same(f); await api.password(f.get('current'), f.get('next')); await reload(); return '비밀번호를 변경했습니다.'; },
+    async register(f) { const { count } = await api.register(f.get('names').split(/[\s,]+/).filter(Boolean)); redraw(); return `${count}명을 등록했습니다.`; },
     async post(f, el) {
       const { key, id } = el.dataset, board = BOARD[key][0];
       const n = await api.savePost({ id: id || undefined, board, title: f.get('title').trim(), body: f.get('body').trim(), is_private: board === 'suggest' && !f.get('open'), files: id ? undefined : files.map(x => x.blob) });
@@ -175,8 +186,8 @@ export function member(api, { esc, dot, D, wd, svg, ICON, today, redraw, reload 
   };
   const sure = m => confirm(m || '삭제하시겠습니까?');
   const ACT = {
-    login: () => api.login(),
     async logout() { if (!sure('로그아웃하시겠습니까?')) return; await pushOff().catch(console.error); await api.logout(); location.hash = '#home'; redraw(); },
+    async reset(id) { if (!sure('비밀번호를 0000으로 초기화하시겠습니까?')) return; await api.reset(id); redraw(); return '초기화했습니다.'; },
     async edit() { $('#view').innerHTML = write(location.hash.slice(1).split('-')[0], open); scrollTo(0, 0); },
     async delpost() { if (!sure()) return; const key = location.hash.split('-')[0]; await api.delPost(open); location.replace(key); return '삭제했습니다.'; },
     async delcomment(id) { if (sure()) { await api.delComment(id); redraw(); } },
@@ -213,12 +224,13 @@ export function member(api, { esc, dot, D, wd, svg, ICON, today, redraw, reload 
     }
   });
   // 이미 알림을 켠 기기는 로그인할 때마다 주소를 새로 저장합니다.
-  if (member() && !api.demo && 'PushManager' in window && Notification.permission === 'granted') sw().then(r => r?.pushManager.getSubscription()).then(s => s && api.savePush(s)).catch(console.error);
+  const refreshPush = () => { if (member() && !api.demo && 'PushManager' in window && Notification.permission === 'granted') sw().then(r => r?.pushManager.getSubscription()).then(s => s && api.savePush(s)).catch(console.error); };
+  refreshPush();
 
   const PAGES = { board: a => board('board', a), suggest: a => board('suggest', a), leaders: a => board('leaders', a), my, manage };
   return {
     menu: [{ id: 'board', name: '자유게시판', icon: 'chat' }, { id: 'suggest', name: '교감 건의사항', icon: 'mail' }],
-    account: () => me() ? `<a href="#my">${svg(ICON.user)}<span>마이페이지</span></a>` : `<button type="button" data-act="login">${svg(ICON.user)}<span>로그인</span></button>`,
+    account: () => me() ? `<a href="#my">${svg(ICON.user)}<span>마이페이지</span></a>` : `<a href="#my">${svg(ICON.user)}<span>로그인</span></a>`,
     has: k => k in PAGES, page: (k, arg) => member() ? PAGES[k](arg) : Promise.resolve(gate()), extra: { home, lessons }, why,
   };
 }

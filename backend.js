@@ -2,34 +2,33 @@
 import { SUPABASE_URL, SUPABASE_KEY, LOGIN_READY } from './config.js';
 
 const ok = ({ data, error }) => { if (error) throw error; return data; };
-const store = { get: k => { try { return localStorage.getItem(k); } catch { return null; } }, set: (k, v) => { try { localStorage.setItem(k, v); } catch { } } };
 
 export async function connect() {
   const demo = new URLSearchParams(location.search).get('demo');
   if (demo !== null) return (await import('./demo.js')).demo(demo);
   if (!LOGIN_READY) return null;
   await new Promise((done, fail) => { const s = document.createElement('script'); s.src = 'vendor/supabase-2.121.0.js'; s.onload = done; s.onerror = fail; document.head.append(s); });
-  const db = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY, { auth: { flowType: 'pkce' } });
+  const db = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY, { auth: { detectSessionInUrl: false } });
   const POST = 'id,board,title,body,images,is_private,status,created_at,author:profiles(id,name),comments(count)';
   const TASK = 'id,kind,title,detail,due,lesson_date,link,done_at,assignee:profiles(id,name)';
 
+  const call = async (fn, action, body = {}) => {
+    const { data, error } = await db.functions.invoke(fn, { body: { action, ...body } });
+    if (error) throw new Error((await error.context?.json?.().catch(() => null))?.error || '서버에 연결하지 못했습니다. 잠시 후 다시 시도해 주세요.');
+    return data;
+  };
+
   const api = {
     me: null,
-    async start() {
-      const { data: { session } } = await db.auth.getSession();
-      const q = new URLSearchParams(location.search);
-      if (['error', 'error_code', 'error_description', 'code'].some(k => q.has(k))) history.replaceState(null, '', location.pathname + (sessionStorage.getItem('ttobagi-back') || ''));
-      if (session) { this.me = ok(await db.from('profiles').select('id,name,role').eq('id', session.user.id).single()); return; }
-      // 카카오톡 안에서 처음 열면 한 번만 자동 로그인을 시도합니다. 동의한 적이 없으면 조용히 돌아옵니다.
-      if (/KAKAOTALK/i.test(navigator.userAgent) && !store.get('ttobagi-auto')) { store.set('ttobagi-auto', '1'); await this.login(true); }
-    },
-    async login(auto) {
-      sessionStorage.setItem('ttobagi-back', location.hash);
-      // scope: 이메일 동의항목 없이 닉네임만 받습니다.
-      ok(await db.auth.signInWithOAuth({ provider: 'kakao', options: { redirectTo: location.origin + location.pathname, queryParams: { scope: 'profile_nickname', ...(auto && { prompt: 'none' }) } } }));
-      await new Promise(() => { });
-    },
-    async logout() { store.set('ttobagi-auto', '1'); ok({ error: (await db.auth.signOut({ scope: 'local' })).error }); this.me = null; },
+    async load() { this.me = ok(await db.rpc('my_profile').maybeSingle()); },
+    async start() { const { data: { session } } = await db.auth.getSession(); if (session) await this.load(); },
+    async enter(action, body) { const { session } = await call('account', action, body); ok({ error: (await db.auth.setSession(session)).error }); await this.load(); },
+    login(name, password) { return this.enter('login', { name, password }); },
+    signup(name, password) { return this.enter('signup', { name, password }); },
+    password(current, next) { return this.enter('password', { current, next }); },
+    register: names => call('account', 'register', { names }),
+    reset: id => call('account', 'reset', { id }),
+    async logout() { ok({ error: (await db.auth.signOut({ scope: 'local' })).error }); this.me = null; },
     posts: async board => ok(await db.from('posts').select(POST).eq('board', board).order('created_at', { ascending: false }).limit(100)),
     post: async id => ok(await db.from('posts').select(POST).eq('id', id).maybeSingle()),
     async savePost({ id, files = [], ...row }) {
@@ -52,7 +51,7 @@ export async function connect() {
     delTask: async id => ok(await db.from('tasks').delete().eq('id', id)),
     people: async () => ok(await db.from('profiles').select('id,name,role').order('name')),
     setRole: async (target, new_role) => ok(await db.rpc('set_role', { target, new_role })),
-    async setName(name) { ok(await db.from('profiles').update({ name }).eq('id', this.me.id)); this.me.name = name; },
+    initial: async () => ok(await db.rpc('initial_passwords')),
     absences: async () => ok(await db.from('absences').select('id,date,reason,user:profiles(id,name)').order('date')),
     addAbsence: async row => ok(await db.from('absences').insert(row)),
     delAbsence: async id => ok(await db.from('absences').delete().eq('id', id)),
@@ -61,11 +60,7 @@ export async function connect() {
     lessons: async () => ok(await db.rpc('public_lessons')),
     add: async (table, row) => ok(await db.from(table).insert(row)),
     remove: async (table, id) => ok(await db.from(table).delete().eq('id', id)),
-    async push(action, body = {}) {
-      const { data, error } = await db.functions.invoke('push', { body: { action, ...body } });
-      if (error) throw new Error((await error.context?.json?.().catch(() => null))?.error || '알림 서버에 연결하지 못했습니다.');
-      return data;
-    },
+    push: (action, body) => call('push', action, body),
     async savePush(s) { const k = s.toJSON(); ok(await db.rpc('save_push', { new_endpoint: k.endpoint, new_p256dh: k.keys.p256dh, new_auth: k.keys.auth })); },
     removePush: async endpoint => ok(await db.rpc('remove_push', { old_endpoint: endpoint })),
     pushLog: async () => ok(await db.from('push_log').select('*').order('created_at', { ascending: false }).limit(5)),

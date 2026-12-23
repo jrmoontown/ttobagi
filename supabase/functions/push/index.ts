@@ -29,8 +29,8 @@ Deno.serve(async (req) => {
     const token = (req.headers.get("Authorization") ?? "").replace(/^Bearer /, "");
     const { data: { user } } = await db.auth.getUser(token);
     if (!user) return json({ error: "로그인이 필요합니다." }, 401);
-    const { data: me } = await db.from("profiles").select("role").eq("id", user.id).single();
-    if (!me || me.role === "pending") return json({ error: "승인된 교사만 이용할 수 있습니다." }, 403);
+    const { data: me } = await db.from("profiles").select("role, must_change").eq("id", user.id).single();
+    if (!me || me.role === "pending" || me.must_change) return json({ error: "승인된 교사만 이용할 수 있습니다." }, 403);
 
     if (input.action === "key") return json({ key: keys.vapid_public });
     if (input.action === "test") {

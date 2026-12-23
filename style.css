@@ -70,8 +70,7 @@ dialog ol{padding-left:1.3em;margin:12px 0}dialog li{padding:3px 0}
 .btn{display:inline-flex;align-items:center;justify-content:center;min-height:46px;padding:0 18px;border-radius:12px;background:var(--main);color:var(--on);font-weight:700;font-size:16px;cursor:pointer;white-space:nowrap}.btn.sub{background:var(--tint);color:var(--acc)}
 .top a.btn{color:var(--on);font-size:15px;padding:0 16px}button:disabled{opacity:.5}
 .mini{min-height:44px;padding:0 10px;color:var(--mute);font-size:14px;font-weight:600;white-space:nowrap}
-.kakao{background:#fee500;color:#191919;border-radius:12px;min-height:50px;width:min(100%,320px);font-weight:700}
-.gate{display:grid;justify-items:center;gap:12px;text-align:center}.page .gate{padding:40px 22px}.gate form{width:min(100%,320px);text-align:left}
+.gate{display:grid;justify-items:center;gap:12px;text-align:center}.page .gate{padding:40px 22px}.gate form,.gate details{width:min(100%,320px);text-align:left}.gate summary{justify-content:center}.tasks .mini{padding:0}
 form[data-form]{display:grid;gap:14px;margin-top:12px}form.inline{display:flex;gap:8px}form.inline input{flex:1}
 .field{display:grid;gap:5px}.field span,legend{font-size:14px;font-weight:700;padding:0}
 [data-form] input:not([type=radio],[type=checkbox]),[data-form] select,[data-form] textarea,[data-role]{width:100%;min-height:46px;padding:10px 12px;font:inherit;font-size:16px;color:inherit;background:var(--bg);border:1px solid var(--line);border-radius:10px;resize:vertical;appearance:auto}
