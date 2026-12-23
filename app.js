@@ -1,4 +1,6 @@
-// 교사회 포털 화면. 내용은 data/*.json 에 있습니다.
+// 교사회 포털 화면. 내용은 data/*.json 과 DB(backend.js)에 있습니다.
+import { connect } from './backend.js';
+import { member } from './member.js';
 (() => {
   const $ = s => document.querySelector(s);
   const esc = s => String(s).replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
@@ -10,8 +12,9 @@
   const span = e => { const d = D(e.date); return e.end ? `${d.getMonth() + 1}.${d.getDate()}~${D(e.end).getDate()}` : `${d.getMonth() + 1}.${d.getDate()}(${wd(d)})`; };
   const anchor = (kind, x) => `${kind}-${x.date}-${data[kind].filter(y => y.date === x.date).indexOf(x) + 1}`;
   const svg = p => `<svg viewBox="0 0 24 24" aria-hidden="true">${p}</svg>`;
-  const ICON = { cup: '<path d="M5 9h11v6a4 4 0 0 1-4 4H9a4 4 0 0 1-4-4zM16 10h2a2.500 2.500 0 0 1 0 5h-2M8 3v3M12 3v3"/>', photo: '<rect x="4" y="4" width="16" height="16" rx="4"/><circle cx="12" cy="12" r="3.600"/><path d="M16.600 7.400h.01"/>', book: '<path d="M12 6Q8 4 3 5v13q5-1 9 1 4-2 9-1V5q-5-1-9 1zM12 6v13"/>', home: '<path d="M4 11l8-7 8 7v9h-5v-6H9v6H4z"/>', horn: '<path d="M4 10v4h3l8 5V5L7 10zM19 9v6"/>', calendar: '<rect x="4" y="5" width="16" height="15" rx="2"/><path d="M4 10h16M8 3v4M16 3v4"/>', paper: '<path d="M6 3h9l4 4v14H6zM9 11h7M9 15h7"/>', tent: '<path d="M12 4L3 20h18zM12 11l-4 9M12 11l4 9"/>', grid: '<path d="M5 5h5v5H5zM14 5h5v5h-5zM5 14h5v5H5zM14 14h5v5h-5z"/>', down: '<path d="M12 4v11M7 11l5 5 5-5M5 20h14"/>', bible: '<path d="M6 3h13v18H6a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2zM12 7v9M9 10h6"/>', church: '<path d="M12 2v6M10 4h4M12 8l6 5v8H6v-8zM10 21v-4a2 2 0 0 1 4 0v4"/>', globe: '<circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3q-7 9 0 18 7-9 0-18z"/>' };
+  const ICON = { chat: '<path d="M4 5h16v11H10l-5 4v-4H4zM8 9h8M8 12h5"/>', mail: '<rect x="3" y="5" width="18" height="14" rx="2"/><path d="M4 7l8 6 8-6"/>', user: '<circle cx="12" cy="8" r="4"/><path d="M4 21q0-7 8-7t8 7"/>', cup: '<path d="M5 9h11v6a4 4 0 0 1-4 4H9a4 4 0 0 1-4-4zM16 10h2a2.500 2.500 0 0 1 0 5h-2M8 3v3M12 3v3"/>', photo: '<rect x="4" y="4" width="16" height="16" rx="4"/><circle cx="12" cy="12" r="3.600"/><path d="M16.600 7.400h.01"/>', book: '<path d="M12 6Q8 4 3 5v13q5-1 9 1 4-2 9-1V5q-5-1-9 1zM12 6v13"/>', home: '<path d="M4 11l8-7 8 7v9h-5v-6H9v6H4z"/>', horn: '<path d="M4 10v4h3l8 5V5L7 10zM19 9v6"/>', calendar: '<rect x="4" y="5" width="16" height="15" rx="2"/><path d="M4 10h16M8 3v4M16 3v4"/>', paper: '<path d="M6 3h9l4 4v14H6zM9 11h7M9 15h7"/>', tent: '<path d="M12 4L3 20h18zM12 11l-4 9M12 11l4 9"/>', grid: '<path d="M5 5h5v5H5zM14 5h5v5h-5zM5 14h5v5H5zM14 14h5v5h-5z"/>', down: '<path d="M12 4v11M7 11l5 5 5-5M5 20h14"/>', bible: '<path d="M6 3h13v18H6a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2zM12 7v9M9 10h6"/>', church: '<path d="M12 2v6M10 4h4M12 8l6 5v8H6v-8zM10 21v-4a2 2 0 0 1 4 0v4"/>', globe: '<circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3q-7 9 0 18 7-9 0-18z"/>' };
 
+  let team = null, turn = 0;
   const data = {}, now = new Date(), today = iso(now), CAFE = 'https://cafe.naver.com/maduteenager';
   let month = new Date(now.getFullYear(), now.getMonth(), 1), picked = '', tab = 'notices';
 
@@ -49,7 +52,7 @@
   const week = () => {
     return `<div class="week">${[...Array(14).keys()].map(i => { const d = new Date(now.getFullYear(), now.getMonth(), now.getDate() + i), k = iso(d), e = data.events.some(x => k >= x.date && k <= (x.end || x.date)); return `<span class="${e ? 'ev ' : ''}${k === today ? 'today' : ''}">${wd(d)}<b>${d.getDate()}</b><i></i></span>`; }).join('')}</div>`; };
 
-  const HOME = () => `<div class="home">${links()}<div class="two"><div class="col">${dday()}
+  const HOME = () => `<div class="home">${links()}<div class="two"><div class="col">${dday()}<div id="extra"></div>
       <section class="box weekbox mobile"><div class="top"><h2>앞으로 2주 일정</h2><a href="#calendar">전체 일정</a></div>${week()}${events(soon())}</section>
       <section class="box board"><div class="tabs" role="tablist">${['notices', 'minutes', 'lessons'].filter(k => data.menu.some(m => m.id === k)).map(k => `<button type="button" role="tab" id="tab-${k}" data-tab="${k}" aria-controls="panel" aria-selected="${k === tab}">${data.menu.find(m => m.id === k).name}</button>`).join('')}</div><div id="panel" role="tabpanel">${board(tab)}</div></section>
       <div class="desktop">${box('앞으로 2주 일정', 'calendar', events(soon()))}</div></div><div class="col desktop">${cal()}</div></div></div>`;
@@ -66,7 +69,7 @@
     all: () => `<h1>전체 메뉴</h1><div class="all">${data.menu.map(m => `<a href="#${m.id}">${svg(ICON[m.icon])}${esc(m.name)}</a>`).join('')}<button type="button" data-open="theme"><i class="swatch"></i>테마 설정</button>${canInstall() ? `<button type="button" data-open="install">${svg(ICON.down)}앱 설치</button>` : ''}</div>`,
     minutes: () => `<h1>회의록</h1>${data.minutes.map(m => `<article id="${anchor('minutes', m)}"><time>${dot(m.date)}</time><h2>${esc(m.title)}</h2>${m.sections.map((s, i) => `<h3>${i + 1}. ${esc(s.h)}</h3><ul>${s.items.map(x => `<li>${esc(x)}</li>`).join('')}</ul>`).join('')}</article>`).join('')}`,
     calendar: () => `<h1>일정</h1><div class="months">${[...new Set(data.events.map(e => e.date.slice(0, 7)))].filter(k => k >= today.slice(0, 7)).map(k => { const [y, m] = k.split('-').map(Number); return `<section><h2>${y}년 ${m}월</h2>${events(inMonth(y, m - 1))}</section>`; }).join('')}</div>`,
-    lessons: () => { const L = data.lessons; return `<h1>교리자료</h1><section><h2>2027년 교안</h2>${L.current.length ? `<ul class="list">${L.current.map(l => `<li><a href="${esc(l.url)}" target="_blank" rel="noopener"><b>${esc(l.title)}</b><time>${dot(l.date)}</time></a></li>`).join('')}</ul>` : '<p class="empty">등록된 자료가 없습니다.</p>'}<p class="empty">제출기한: 반별 교리 2주 전, 전체 교리 3주 전</p></section><section><div class="top"><h2>2026년 교리 일정</h2><a href="${CAFE}" target="_blank" rel="noopener">카페 자료실</a></div><table><thead><tr><th>날짜</th><th>구분</th><th>주제</th></tr></thead><tbody>${L.past.map(r => `<tr>${r.map(c => `<td>${esc(c)}</td>`).join('')}</tr>`).join('')}</tbody></table></section>`; }
+    lessons: () => { const L = data.lessons; return `<h1>교리자료</h1><section><h2>2027년 교안</h2>${L.current.length ? `<ul class="list">${L.current.map(l => `<li><a href="${esc(l.url)}" target="_blank" rel="noopener"><b>${esc(l.title)}</b><time>${dot(l.date)}</time></a></li>`).join('')}</ul>` : '<p class="empty">등록된 자료가 없습니다.</p>'}<p class="empty">제출기한: 반별 교리 2주 전, 전체 교리 3주 전</p></section><div id="extra"></div><section><div class="top"><h2>2026년 교리 일정</h2><a href="${CAFE}" target="_blank" rel="noopener">카페 자료실</a></div><table><thead><tr><th>날짜</th><th>구분</th><th>주제</th></tr></thead><tbody>${L.past.map(r => `<tr>${r.map(c => `<td>${esc(c)}</td>`).join('')}</tr>`).join('')}</tbody></table></section>`; }
   };
   function results(q) {
     const hit = (...t) => t.join(' ').toLowerCase().includes(q.toLowerCase());
@@ -80,12 +83,20 @@
   }
   function draw(focus) {
     if (!data.notices) return;
-    const h = decodeURIComponent(location.hash.slice(1)), key = h.split('-')[0], v = PAGE[key] && (key === 'all' || data.menu.some(m => m.id === key)) ? key : 'home';
+    const h = decodeURIComponent(location.hash.slice(1)), key = h.split('-')[0], mine = team?.has(key), v = mine || PAGE[key] && (key === 'all' || data.menu.some(m => m.id === key)) ? key : 'home', my = ++turn;
     const cur = k => k === v ? ' aria-current="page"' : '';
     $('#menu').innerHTML = data.menu.map(m => `<a href="#${m.id}"${m.bottom ? '' : ' class="desktop"'}${cur(m.id)}>${svg(ICON[m.icon])}${esc(m.name)}</a>`).join('')
       + `<a href="#all" class="mobile"${v === 'all' || !data.menu.find(m => m.id === v)?.bottom ? ' aria-current="page"' : ''}>${svg(ICON.grid)}전체</a>`;
     $('#view').className = v === 'home' ? '' : 'page';
+    $('#account').innerHTML = team ? team.account() : '';
+    if (mine) {
+      if (focus) { $('#view').innerHTML = '<p class="empty">불러오는 중입니다.</p>'; scrollTo(0, 0); }
+      team.page(key, h.slice(key.length + 1)).then(html => { if (my === turn) $('#view').innerHTML = html; }, e => { if (my === turn) $('#view').innerHTML = `<section><p class="empty">${esc(team.why(e))}</p></section>`; });
+      if (focus) $('#view').focus({ preventScroll: true });
+      return;
+    }
     $('#view').innerHTML = v === 'home' ? HOME() : PAGE[v]();
+    if (team?.extra[v]) team.extra[v]().then(html => { if (my === turn && $('#extra')) $('#extra').innerHTML = html; }).catch(console.error);
     const t = h.includes('-') && document.getElementById(h);
     if (t) t.scrollIntoView({ block: 'center' }); else if (focus) scrollTo(0, 0);
     if (focus) $('#view').focus({ preventScroll: true });
@@ -98,7 +109,7 @@
     if (b.dataset.day) { picked = picked === b.dataset.day ? '' : b.dataset.day; again = `[data-day="${b.dataset.day}"]`; }
     if (again) { $('#cal').innerHTML = calendar(); $('#cal').querySelector(again).focus(); }
   });
-  $('#search').addEventListener('submit', e => { e.preventDefault(); const q = $('#q').value.trim(); if (!q || !data.notices) return; $('#view').className = 'page'; $('#view').innerHTML = results(q); scrollTo(0, 0); });
+  $('#search').addEventListener('submit', e => { e.preventDefault(); const q = $('#q').value.trim(); if (!q || !data.notices) return; turn++; $('#view').className = 'page'; $('#view').innerHTML = results(q); scrollTo(0, 0); });
   document.addEventListener('click', e => { const a = e.target.closest('a[href^="#"]'); if (a && a.getAttribute('href') === (location.hash || '#home')) { e.preventDefault(); draw(true); } });
   addEventListener('hashchange', () => draw(true));
   // 테마
@@ -132,6 +143,24 @@
   document.addEventListener('click', e => { const b = e.target.closest('[data-open]'); if (!b) return; b.dataset.open === 'theme' ? $('#d-theme').showModal() : install(); });
   if ('serviceWorker' in navigator && location.hostname.endsWith('github.io')) navigator.serviceWorker.register('sw.js').catch(() => {});
 
+  // DB에 등록한 공지, 일정, 교안을 data/*.json 내용과 합칩니다.
+  let api, base;
+  async function merge() {
+    const [notices, events, lessons] = await Promise.all([api.notices(), api.events(), api.lessons()]);
+    data.notices = [...notices.map(n => ({ ...n, body: n.body.split('\n').filter(Boolean) })), ...base.notices].sort((a, b) => b.date.localeCompare(a.date));
+    data.events = [...events.map(e => ({ ...e, end: e.end_date })), ...base.events].sort((a, b) => a.date.localeCompare(b.date));
+    data.lessons.current = [...lessons, ...base.lessons].sort((a, b) => b.date.localeCompare(a.date));
+  }
+  async function start() {
+    api = await connect(); if (!api) return;
+    await Promise.all([api.start().catch(console.error), merge().catch(console.error)]);
+    const reload = async () => { await merge().catch(console.error); draw(false); };
+    team = member(api, { esc, dot, D, wd, svg, ICON, today, redraw: () => draw(false), reload });
+    data.menu.splice(data.menu.length, 0, ...team.menu);
+    document.body.classList.toggle('demo', !!api.demo);
+    draw(false);
+  }
+
   Promise.all(['menu', 'retreat', 'notices', 'events', 'minutes', 'lessons', 'links'].map(async k => { const r = await fetch(`data/${k}.json`); if (!r.ok) throw new Error(k); return [k, await r.json()]; })).then(all => {
     Object.assign(data, Object.fromEntries(all));
     // until 날짜가 지난 메뉴는 자동으로 숨기고, 모바일 하단에는 앞에서부터 4개만 둡니다.
@@ -139,6 +168,8 @@
     data.menu.filter(m => m.bottom).slice(4).forEach(m => { m.bottom = false; });
     for (const k of ['notices', 'minutes']) data[k].sort((a, b) => b.date.localeCompare(a.date));
     data.events.sort((a, b) => a.date.localeCompare(b.date));
+    base = { notices: data.notices, events: data.events, lessons: data.lessons.current };
     draw(false);
+    start().catch(console.error);
   }).catch(() => { $('#view').innerHTML = '<p class="empty">페이지를 불러오지 못했습니다. 잠시 후 다시 시도해 주세요.</p>'; });
 })();
