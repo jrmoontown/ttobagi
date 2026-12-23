@@ -44,13 +44,15 @@
     return `<div class="top"><button type="button" data-move="-1" aria-label="이전 달">‹</button><h2>${y}. ${m + 1}.</h2><button type="button" data-move="1" aria-label="다음 달">›</button></div><div class="grid">${cells}</div>${events(picked ? data.events.filter(x => picked >= x.date && picked <= (x.end || x.date)) : inMonth(y, m))}`;
   }
   const cal = () => `<section class="box cal" id="cal">${calendar()}</section>`;
-  const week = () => { const s = new Date(now.getFullYear(), now.getMonth(), now.getDate() - now.getDay());
-    return `<div class="week">${[0, 1, 2, 3, 4, 5, 6].map(i => { const d = new Date(s.getFullYear(), s.getMonth(), s.getDate() + i), k = iso(d), e = data.events.some(x => k >= x.date && k <= (x.end || x.date)); return `<span class="${e ? 'ev ' : ''}${k === today ? 'today' : ''}">${wd(d)}<b>${d.getDate()}</b><i></i></span>`; }).join('')}</div>`; };
+  const until2w = iso(new Date(now.getFullYear(), now.getMonth(), now.getDate() + 13));
+  const soon = () => upcoming().filter(e => e.date <= until2w);
+  const week = () => {
+    return `<div class="week">${[...Array(14).keys()].map(i => { const d = new Date(now.getFullYear(), now.getMonth(), now.getDate() + i), k = iso(d), e = data.events.some(x => k >= x.date && k <= (x.end || x.date)); return `<span class="${e ? 'ev ' : ''}${k === today ? 'today' : ''}">${wd(d)}<b>${d.getDate()}</b><i></i></span>`; }).join('')}</div>`; };
 
   const HOME = () => `<div class="home">${links()}<div class="two"><div class="col">${dday()}
-      <section class="box weekbox mobile"><div class="top"><h2>이번 주</h2><a href="#calendar">전체 일정</a></div>${week()}${events(upcoming().slice(0, 3))}</section>
+      <section class="box weekbox mobile"><div class="top"><h2>앞으로 2주 일정</h2><a href="#calendar">전체 일정</a></div>${week()}${events(soon())}</section>
       <section class="box board"><div class="tabs" role="tablist">${['notices', 'minutes', 'lessons'].filter(k => data.menu.some(m => m.id === k)).map(k => `<button type="button" role="tab" id="tab-${k}" data-tab="${k}" aria-controls="panel" aria-selected="${k === tab}">${data.menu.find(m => m.id === k).name}</button>`).join('')}</div><div id="panel" role="tabpanel">${board(tab)}</div></section>
-      <div class="desktop">${box('주요 일정', 'calendar', events(upcoming().slice(0, 5)))}</div></div><div class="col desktop">${cal()}</div></div></div>`;
+      <div class="desktop">${box('앞으로 2주 일정', 'calendar', events(soon()))}</div></div><div class="col desktop">${cal()}</div></div></div>`;
   const PAGE = {
     retreat() {
       const R = data.retreat, n = Math.round((D(R.start) - D(today)) / 864e5), list = data.notices.filter(x => x.topic === 'retreat');
